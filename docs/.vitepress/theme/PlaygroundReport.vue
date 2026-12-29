@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Check, TriangleAlert, CornerDownRight } from '@lucide/vue'
+import { Check, TriangleAlert } from '@lucide/vue'
 import { useNavigation } from './navigation'
 import type { Report } from './playground-report'
 defineProps<{ report: Report; warnings: { text: string; line?: number }[]; stale: boolean }>()
@@ -58,31 +58,6 @@ const { zh, link } = useNavigation()
         }}
       </p>
     </section>
-    <section>
-      <h3>{{ zh ? '声明变化' : 'Declaration changes' }} ({{ report.total }})</h3>
-      <p v-if="!report.total">
-        {{ zh ? '没有需要转换的声明。' : 'No declarations needed conversion.' }}
-      </p>
-      <div v-for="(item, index) in report.changes" :key="index" class="change">
-        <button
-          v-if="item.line"
-          type="button"
-          :disabled="stale"
-          :title="zh ? '转到源代码' : 'Jump to source'"
-          @click="$emit('jump', item.line)"
-        >
-          L{{ item.line }}
-        </button>
-        <code
-          >{{ item.selector }} · {{ item.prop
-          }}{{ item.before === null ? '' : ' = ' + item.before }}</code
-        >
-        <code><CornerDownRight :size="14" />{{ item.after }}</code>
-      </div>
-      <p v-if="report.total > report.changes.length">
-        {{ zh ? '仅显示前 100 处改动。' : 'Showing the first 100 changes.' }}
-      </p>
-    </section>
     <section v-if="report.features.length">
       <h3>{{ zh ? '最低支持版本' : 'First supported versions' }}</h3>
       <div class="support-table">
@@ -116,7 +91,7 @@ const { zh, link } = useNavigation()
 
 <style scoped>
 .report {
-  padding: 4px 20px 18px;
+  padding: 17px 20px 22px;
   font-size: 14px;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -151,9 +126,7 @@ h3 {
   color: var(--vp-c-text-3);
   font-size: 12px;
 }
-.change {
-  padding-block: 6px;
-}
+
 .report button,
 .report a {
   font-size: 13px;
@@ -163,21 +136,6 @@ h3 {
 }
 .notes button {
   margin-inline-end: 6px;
-}
-.change button {
-  float: right;
-  margin-inline-start: 8px;
-}
-.change code {
-  font-size: 13px;
-}
-.change code + code {
-  display: flex;
-  gap: 8px;
-  color: var(--vp-c-text-2);
-}
-.change code + code svg {
-  margin-top: 3px;
 }
 .support-table {
   overflow-x: auto;

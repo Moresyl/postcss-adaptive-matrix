@@ -1,39 +1,36 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { MoveHorizontal, ArrowRight } from '@lucide/vue'
+import { ArrowRight, MoveHorizontal } from '@lucide/vue'
 import { useNavigation } from './navigation'
-import ModalWindow from './ModalWindow.vue'
 
 const { zh, link } = useNavigation()
-const demo = ref<InstanceType<typeof ModalWindow>>()
-const width = ref(375)
+const width = ref(414)
 const bounded = ref(true)
-const size = computed(
-  () => (24 * (bounded.value ? Math.min(600, Math.max(320, width.value)) : width.value)) / 375,
-)
-const title = computed(() => (zh.value ? '间距如何随视口变化？' : 'How does spacing scale?'))
+const size = computed(() => {
+  const scaled = bounded.value ? Math.min(480, Math.max(320, width.value)) : width.value
+  return Number(((24 * scaled) / 375).toFixed(2))
+})
 </script>
 
 <template>
-  <button class="demo-launcher" type="button" @click="demo?.open()">
-    <MoveHorizontal :size="17" />{{ title }}
-  </button>
-  <ModalWindow ref="demo" :title="title">
-    <p>
-      {{
-        zh
-          ? '拖动视口宽度，查看 375px 设计稿上的 24px 内边距在不同屏幕上的大小。'
-          : 'Move the slider to see how 24px of padding on a 375px design scales with the viewport.'
-      }}
-    </p>
-    <div class="canvas-workbench">
-      <div class="canvas-readings">
-        <span>24px</span><ArrowRight :size="20" /><strong>{{ Number(size.toFixed(2)) }}px</strong>
-      </div>
-      <code>padding: {{ bounded ? 'clamp(20.48px, 6.4vw, 38.4px)' : '6.4vw' }};</code>
+  <section class="scale-demo" aria-labelledby="scale-title">
+    <div class="demo-title">
+      <h2 id="scale-title"><MoveHorizontal :size="18" />{{ zh ? '间距预览' : 'Live spacing' }}</h2>
+      <a :href="link('/docs/architecture')"
+        >{{ zh ? '查看公式' : 'View formulas' }}<ArrowRight :size="14"
+      /></a>
     </div>
-    <label class="canvas-label" for="canvas-viewport"
-      >{{ zh ? '视口宽度' : 'Viewport width' }}
+    <div class="padding-box" :style="{ '--padding': size + 'px' }">
+      <div class="demo-content" translate="no">
+        <code>padding: 24px</code><ArrowRight :size="17" /><strong>{{ size }}px</strong>
+      </div>
+    </div>
+    <code class="demo-rule" translate="no"
+      >padding: <span>{{ bounded ? 'clamp(20.48px, 6.4vw, 30.72px)' : 'calc(6.4vw)' }}</span
+      >;</code
+    >
+    <label class="width-label" for="canvas-viewport">
+      {{ zh ? '视口宽度' : 'Viewport width' }}
       <output for="canvas-viewport">{{ width }}px</output>
     </label>
     <input
@@ -41,77 +38,124 @@ const title = computed(() => (zh.value ? '间距如何随视口变化？' : 'How
       v-model.number="width"
       type="range"
       min="240"
-      max="1440"
+      max="768"
       step="1"
       :aria-valuetext="width + 'px'"
     />
-    <label class="canvas-toggle">
-      <input v-model="bounded" type="checkbox" />{{
-        zh ? '将缩放范围限制在 320–600px' : 'Limit scaling to 320–600px'
-      }}
+    <label class="bounds">
+      <input v-model="bounded" type="checkbox" />
+      {{ zh ? '将缩放范围限制在 320–480px' : 'Limit scaling to 320–480px' }}
     </label>
-    <div class="modal-actions">
-      <a class="soft-button" :href="link('/docs/architecture')">{{
-        zh ? '公式原理' : 'View formulas'
-      }}</a>
-      <a class="solid-action" :href="link('/docs/playground')">{{
-        zh ? '打开试验场' : 'Open playground'
-      }}</a>
-    </div>
-  </ModalWindow>
+  </section>
 </template>
 
 <style scoped>
-.demo-launcher,
-.canvas-label,
-.canvas-toggle,
-.canvas-readings {
+.scale-demo {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 16px;
+  padding: clamp(16px, 2cqi, 26px);
+  font-size: 14px;
+}
+.demo-title,
+.demo-title :is(h2, a),
+.demo-content,
+.width-label,
+.bounds {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.demo-launcher {
-  min-block-size: 34px;
-}
-.demo-launcher:hover {
-  color: var(--vp-c-text-1);
-}
-.canvas-workbench {
-  padding: 20px 14px;
-  border-radius: 16px;
-  text-align: center;
-  background: var(--vp-c-bg-soft);
-  overflow-wrap: anywhere;
-  margin-block-end: 20px;
-}
-.canvas-readings {
-  justify-content: center;
-  gap: 20px;
-  margin-block-end: 12px;
-  font-size: 24px;
-  line-height: 32px;
-}
-.canvas-label {
+.demo-title,
+.width-label {
   justify-content: space-between;
 }
-.canvas-label,
-.canvas-toggle {
-  font-size: 14px;
+.demo-title h2 {
+  font-size: 16px;
+  font-weight: 600;
 }
-.canvas-label output,
-.canvas-readings {
+.demo-title a {
+  font-size: 13px;
+  color: var(--vp-c-text-2);
+  gap: 5px;
+}
+.demo-title a:hover {
+  color: var(--vp-c-text-1);
+  text-decoration: underline;
+}
+.padding-box {
+  margin-block-start: 20px;
+  block-size: 154px;
+  padding: var(--padding);
+  border-radius: 9px;
+  background: repeating-linear-gradient(135deg, transparent 0 5px, var(--vp-c-divider) 5px 6px)
+    var(--vp-c-bg-soft);
+  border: 1px solid var(--vp-c-divider);
+  container-type: inline-size;
+}
+.demo-content {
+  block-size: 100%;
+  justify-content: center;
+  flex-wrap: wrap;
+  align-content: center;
+  gap: 4px 16px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 5px;
+  background: var(--vp-c-bg);
+  font-size: 14px;
+  color: var(--vp-c-text-2);
+}
+.demo-content strong {
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--vp-c-text-1);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+@container (width < 275px) {
+  .demo-content {
+    flex-direction: column;
+    font-size: 12px;
+  }
+  .demo-content strong {
+    font-size: 17px;
+  }
+  .demo-content svg {
+    display: none;
+  }
+}
+.demo-rule {
+  display: block;
+  font-size: 13px;
+  margin: 13px auto 18px;
+  text-align: center;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.demo-rule span {
+  color: var(--success);
+}
+.width-label output {
+  font: 14px var(--vp-font-family-mono);
 }
 input {
   accent-color: var(--vp-c-text-1);
   cursor: pointer;
 }
 #canvas-viewport {
-  margin-block: 12px;
+  display: block;
+  margin-block: 6px;
+  block-size: 24px;
   inline-size: 100%;
 }
-.canvas-toggle {
-  min-block-size: 32px;
+.bounds {
+  min-block-size: 28px;
+  font-size: 13px;
+  color: var(--vp-c-text-2);
   cursor: pointer;
+}
+.bounds input {
+  appearance: auto;
+  inline-size: 15px;
+  block-size: 15px;
 }
 </style>

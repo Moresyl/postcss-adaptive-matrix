@@ -4,8 +4,8 @@
 
 ## Unreleased
 
-- Start with CSS or a local file on the home page. Both documentation languages and the playground share a collapsible sidebar, search, light and dark themes, and mobile navigation.
-- The playground adds editor completions, search, an expanded view for code, a resizable preview, diagnostics linked to source lines and CSS downloads. Share links include CSS, a built-in example identifier and preview settings. They exclude custom JavaScript.
+- The bilingual docs now have a top navigation menu, search and light and dark themes. On the home page, try the spacing demo, open an example or import a CSS file.
+- The playground shows source and output in resizable panes with an expandable table of declaration changes. It includes code completion, search, source links, a resizable preview and CSS downloads. Shared links contain CSS, a built-in preset and preview settings. Custom JavaScript stays out of the link.
 - Continuity analysis reuses parsed media queries and measured lengths and skips unrelated breakpoints. The comparison benchmark checks all findings before timing both shared and component-specific breakpoints.
 - Viewport observers now attempt every cleanup operation even if an injected host rejects one, preserve the original initialization error when rollback fails, and tear down after animation-frame scheduling errors. Source regressions and ESM/CommonJS artifact smoke cover these failure paths.
 - Documentation search restores focus to its trigger after Escape, the mobile back button or backdrop dismissal without stealing focus from a selected result.

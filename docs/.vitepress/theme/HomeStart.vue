@@ -1,45 +1,84 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { useRouter } from 'vitepress'
+import { computed, onBeforeUnmount, ref } from 'vue'
+import { useData, useRouter } from 'vitepress'
 import {
-  ArrowUp,
-  BookOpen,
+  ArrowRight,
+  ArrowUpRight,
   Check,
-  ChevronDown,
   CodeXml,
-  FilePlus2,
+  Copy,
+  FileUp,
   MonitorSmartphone,
   PanelTop,
-  Plus,
-  SlidersHorizontal,
+  Terminal,
 } from '@lucide/vue'
-import MenuPanel from './MenuPanel.vue'
 import CanvasDemo from './CanvasDemo.vue'
 import { useNavigation } from './navigation'
 import { SAMPLES } from './playground-samples'
 import { remember, validFile } from './playground-state'
+import { createOutputCopy, type CopyState } from './output-copy'
 
 const { zh, link } = useNavigation()
+const { frontmatter } = useData()
 const router = useRouter()
 const file = ref<HTMLInputElement>()
-const css = ref('')
 const error = ref('')
-const preset = ref(SAMPLES[0]!)
-const modes = computed(() =>
-  SAMPLES.filter(({ id }) => ['default', 'app-pc', 'container', 'static-text'].includes(id)),
-)
-const valid = computed(() => css.value.trim().length > 0)
-const start = computed(() => (zh.value ? '在试验场编译' : 'Compile in playground'))
+const install = 'npm i -D postcss postcss-adaptive-matrix'
+const copyState = ref<CopyState>('idle')
+let timer: ReturnType<typeof setTimeout> | undefined
+let disposed = false
 
-async function open(id = preset.value.id) {
+const copier = createOutputCopy(
+  (value) => navigator.clipboard.writeText(value),
+  (state) => {
+    copyState.value = state
+    clearTimeout(timer)
+    if (state === 'copied' || state === 'failed') timer = setTimeout(() => copier.reset(), 3200)
+  },
+)
+const copyLabel = computed(() => {
+  if (copyState.value === 'copied') return zh.value ? '已复制' : 'Copied'
+  if (copyState.value === 'failed')
+    return zh.value ? '请选择命令并手动复制' : 'Select and copy the command manually'
+  return zh.value ? '复制安装命令' : 'Copy install command'
+})
+onBeforeUnmount(() => {
+  disposed = true
+  copier.dispose()
+  clearTimeout(timer)
+})
+
+const examples = computed(() => [
+  {
+    id: 'default',
+    icon: CodeXml,
+    name: zh.value ? '基础换算' : 'Spacing and text',
+    description: zh.value
+      ? '用 375px 设计稿换算内边距、圆角和字号，保留 1px 边框。'
+      : 'Scale padding, radius and text from a 375px design and keep a 1px border.',
+  },
+  {
+    id: 'app-pc',
+    icon: MonitorSmartphone,
+    name: zh.value ? '移动端和桌面端' : 'Mobile and desktop',
+    description: zh.value
+      ? '在 768px 断点切换设计稿，分别按 375px 和 1440px 换算。'
+      : 'Switch from a 375px design to a 1440px design at the 768px breakpoint.',
+  },
+  {
+    id: 'container',
+    icon: PanelTop,
+    name: zh.value ? '容器内缩放' : 'Container units',
+    description: zh.value
+      ? '让卡片间距跟随所在容器的宽度，在侧栏和主栏中复用同一组件。'
+      : 'Use cqi to size a card by its container so it works in narrow and wide columns.',
+  },
+])
+
+async function openSample(id: string, source?: string) {
   const sample = SAMPLES.find((item) => item.id === id)
-  if (!sample) return
-  remember({
-    css: valid.value ? css.value : sample.css,
-    sample: sample.id,
-    options: sample.options,
-    width: 375,
-  })
+  if (!sample || disposed) return
+  remember({ css: source ?? sample.css, sample: sample.id, options: sample.options, width: 375 })
   await router.go(link('/docs/playground'))
 }
 
@@ -53,227 +92,240 @@ async function attach() {
       : 'Choose a .css file up to 512 KB.'
     return
   }
-  const original = css.value
+  error.value = ''
   try {
-    const loaded = await selected.text()
-    if (css.value === original) css.value = loaded
-    error.value = ''
+    await openSample('default', await selected.text())
   } catch {
-    error.value = zh.value ? '无法读取文件。' : 'Could not read this file.'
+    error.value = zh.value ? '无法打开文件。' : 'Could not open this file.'
   }
-}
-function enter(event: KeyboardEvent) {
-  if (event.isComposing || event.shiftKey || !valid.value) return
-  event.preventDefault()
-  void open()
 }
 </script>
 
 <template>
-  <div class="home-start">
-    <section class="home-prompt" aria-labelledby="home-start-title">
-      <h1 id="home-start-title">
-        {{ zh ? '想让哪段 CSS 自适应？' : 'What CSS would you like to scale?' }}
-      </h1>
-      <form class="quick-composer" @submit.prevent="open()">
-        <textarea
-          v-model="css"
-          rows="2"
-          :aria-label="zh ? '输入 CSS' : 'Input CSS'"
-          :placeholder="
-            zh ? '粘贴 CSS，或从下面的示例开始' : 'Paste CSS or start with an example below'
-          "
-          spellcheck="false"
-          autocapitalize="off"
-          autocorrect="off"
-          @keydown.enter="enter"
-          @input="error = ''"
-        ></textarea>
-        <div class="prompt-tools">
-          <input ref="file" type="file" accept=".css,text/css" hidden @change="attach" />
+  <div class="home-start site-width">
+    <div class="home-intro">
+      <section aria-labelledby="home-heading">
+        <a class="package" :href="link('/docs/integration')" translate="no"
+          >postcss-adaptive-matrix <ArrowUpRight :size="15"
+        /></a>
+        <h1 id="home-heading">{{ frontmatter.hero.text }}</h1>
+        <p>
+          {{
+            zh
+              ? '为页面和组件指定各自的设计宽度。这个 PostCSS 8 插件按对应比例把 px 转为响应式 CSS，并控制间距和字号的缩放范围。'
+              : 'Give each page and component its own design width. This PostCSS 8 plugin scales px values into responsive CSS with optional limits for spacing and type.'
+          }}
+        </p>
+        <div class="install">
+          <Terminal :size="17" /><code translate="no">{{ install }}</code>
           <button
             class="icon-button"
             type="button"
-            :aria-label="zh ? '导入 CSS 文件' : 'Import CSS file'"
-            :title="zh ? '导入 CSS 文件' : 'Import CSS file'"
-            @click="file?.click()"
+            :aria-label="copyLabel"
+            :title="copyLabel"
+            :disabled="copyState === 'copying'"
+            @click="copier.copy(install, false)"
           >
-            <Plus :size="22" />
-          </button>
-          <MenuPanel align="start" :label="zh ? '选择编译配置' : 'Choose a preset'">
-            <template #trigger
-              ><SlidersHorizontal :size="16" /><span>{{ zh ? preset.labelZh : preset.label }}</span
-              ><ChevronDown :size="14"
-            /></template>
-            <button
-              v-for="item in modes"
-              :key="item.id"
-              type="button"
-              :aria-pressed="preset.id === item.id"
-              @click="preset = item"
-            >
-              {{ zh ? item.labelZh : item.label
-              }}<Check v-if="preset.id === item.id" class="end" :size="16" />
-            </button>
-          </MenuPanel>
-          <button
-            class="send-button"
-            type="submit"
-            :title="start"
-            :aria-label="start"
-            :disabled="!valid"
-          >
-            <ArrowUp :size="22" />
+            <Check v-if="copyState === 'copied'" :size="17" /><Copy v-else :size="16" />
           </button>
         </div>
-      </form>
-      <p v-if="error" class="input-error" role="alert">{{ error }}</p>
-      <nav class="prompt-examples" :aria-label="zh ? '示例和指南' : 'Examples and guides'">
-        <button type="button" class="outline-button" @click="open('default')">
-          <CodeXml :size="17" />{{ zh ? '基础换算' : 'Scale spacing' }}
-        </button>
-        <button type="button" class="outline-button" @click="open('app-pc')">
-          <MonitorSmartphone :size="17" />{{ zh ? '移动端和桌面端' : 'App + desktop' }}
-        </button>
-        <button type="button" class="outline-button" @click="open('container')">
-          <PanelTop :size="17" />{{ zh ? '容器缩放' : 'Container units' }}
-        </button>
-        <a class="outline-button" :href="link('/docs/getting-started')"
-          ><BookOpen :size="17" />{{ zh ? '快速上手' : 'Get started' }}</a
-        >
-      </nav>
-    </section>
-    <section class="home-explore">
+        <span role="status" :class="{ 'sr-only': copyState !== 'failed' }">{{
+          ['failed', 'copied'].includes(copyState) ? copyLabel : ''
+        }}</span>
+        <div class="home-actions">
+          <a class="solid-action" :href="link('/docs/getting-started')"
+            >{{ zh ? '快速上手' : 'Get started' }}<ArrowRight :size="16"
+          /></a>
+          <a class="outline-button" :href="link('/docs/playground')">{{
+            zh ? '打开试验场' : 'Open playground'
+          }}</a>
+        </div>
+      </section>
       <CanvasDemo />
-      <a :href="link('/docs/integration')"
-        ><FilePlus2 :size="16" />{{ zh ? '接入 PostCSS 8' : 'Add to PostCSS 8' }}</a
-      >
+    </div>
+    <section aria-labelledby="examples-title">
+      <div class="examples-title">
+        <h2 id="examples-title">{{ zh ? '试运行示例' : 'Try an example' }}</h2>
+        <input ref="file" type="file" accept=".css,text/css" hidden @change="attach" />
+        <button class="soft-button" type="button" @click="file?.click()">
+          <FileUp :size="17" />{{ zh ? '导入 CSS 文件' : 'Import CSS file' }}
+        </button>
+      </div>
+      <p v-if="error" class="input-error" role="alert">{{ error }}</p>
+      <div class="example-grid">
+        <button v-for="item in examples" :key="item.id" type="button" @click="openSample(item.id)">
+          <strong
+            ><component :is="item.icon" :size="19" />{{ item.name }}<ArrowRight :size="16"
+          /></strong>
+          <span>{{ item.description }}</span>
+        </button>
+      </div>
     </section>
   </div>
 </template>
 
 <style scoped>
 .home-start {
-  display: flex;
-  flex-direction: column;
-  max-inline-size: 816px;
-  min-block-size: calc(100dvh - var(--bar));
-  margin-inline: auto;
-  padding: 40px 24px 22px;
+  max-inline-size: 1160px;
+  padding-block: clamp(46px, 6cqi, 92px) 64px;
 }
-.home-prompt {
-  margin-block: auto;
-  padding-block-end: clamp(24px, 10dvh, 105px);
+.home-intro {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+  gap: clamp(40px, 7cqi, 108px);
+  margin-block-end: clamp(52px, 6cqi, 92px);
 }
-.home-prompt h1 {
-  margin-block-end: 30px;
-  font-size: clamp(26px, 3.8cqi, 32px);
-  line-height: 1.3;
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  text-align: center;
-  text-wrap: balance;
-}
-.quick-composer {
-  padding: 16px 10px 10px;
-  background: var(--composer-bg);
-  border: 1px solid var(--composer-border);
-  border-radius: 28px;
-  box-shadow: var(--composer-shadow);
-}
-.quick-composer textarea {
-  display: block;
-  min-block-size: 51px;
-  max-block-size: min(36dvh, 280px);
-  field-sizing: content;
-  inline-size: 100%;
-  padding-inline: 12px;
-  resize: none;
-  font: 14px/1.6 var(--vp-font-family-mono);
-  scrollbar-width: thin;
-}
-.quick-composer textarea::placeholder {
-  color: var(--vp-c-text-3);
-  font: 16px/1.5 var(--vp-font-family-base);
-}
-.quick-composer textarea:focus-visible {
-  outline: none;
-}
-.quick-composer:has(textarea:focus-visible) {
-  border-color: var(--vp-c-text-3);
-}
-.prompt-tools,
-.prompt-examples,
-.home-explore,
-.home-explore > a {
+.package,
+.install,
+.home-actions,
+.examples-title,
+.example-grid strong {
   display: flex;
   align-items: center;
+  gap: 10px;
+}
+.package {
+  display: inline-flex;
   gap: 6px;
-}
-.prompt-tools .send-button {
-  margin-inline-start: auto;
-}
-.prompt-tools :deep(.menu-trigger) {
-  font-size: 13px;
-}
-.prompt-tools :deep(.menu-sheet) {
-  max-inline-size: calc(100vi - 105px);
-}
-.prompt-examples {
-  flex-wrap: wrap;
-  justify-content: center;
-  margin-block-start: 24px;
-  gap: 9px;
-}
-.prompt-examples .outline-button {
-  padding-inline: 14px;
-  min-block-size: 39px;
+  font: 14px/1.6 var(--vp-font-family-mono);
   color: var(--vp-c-text-2);
-  font-size: 13px;
-  font-weight: 400;
 }
-.prompt-examples .outline-button:hover {
+.package:hover {
+  text-decoration: underline;
+}
+h1 {
+  font-size: clamp(40px, 4.4cqi, 62px);
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+  margin-block: 15px 20px;
+}
+h1:lang(zh) {
+  font-size: clamp(37px, 3.95cqi, 54px);
+  line-height: 1.23;
+  letter-spacing: -0.035em;
+}
+.home-intro p {
+  max-inline-size: 50ch;
+  color: var(--vp-c-text-2);
+  font-size: 17px;
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+.install {
+  margin-block-start: 24px;
+  padding: 5px 6px 5px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--vp-c-text-2);
+  background: var(--vp-c-bg-soft);
+  border-radius: 10px;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+}
+.install code {
   color: var(--vp-c-text-1);
+  user-select: all;
+  overflow-wrap: anywhere;
+  margin-inline-end: 5px;
+}
+.home-actions {
+  flex-wrap: wrap;
+  margin-block-start: 24px;
+}
+.home-actions a {
+  padding-inline: 18px;
+  border-radius: 22px;
+  min-block-size: 42px;
+}
+.examples-title {
+  justify-content: space-between;
+  padding-block-end: 16px;
+  border-block-end: 1px solid var(--vp-c-divider);
+}
+h2 {
+  font-size: clamp(20px, 2cqi, 24px);
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+}
+.examples-title button {
+  color: var(--vp-c-text-2);
+  margin-inline-end: -10px;
 }
 .input-error {
   color: var(--danger);
-  margin-block-start: 10px;
-  text-align: center;
 }
-.home-explore {
-  flex-wrap: wrap;
-  justify-content: center;
-  column-gap: 22px;
-  color: var(--vp-c-text-3);
-  font-size: 13px;
+.example-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(24px, 4.5cqi, 72px);
+  margin-block-start: 12px;
 }
-.home-explore > a {
-  min-block-size: 34px;
+.example-grid button {
+  display: block;
+  padding-block: 14px;
+  line-height: 1.65;
+  text-align: start;
+  align-self: start;
+  font-size: 15px;
+  border-radius: 6px;
 }
-.home-explore > a:hover {
-  color: var(--vp-c-text-1);
+.example-grid strong {
+  font-size: 17px;
+  font-weight: 600;
+  margin-block-end: 8px;
 }
-@container main (width < 580px) {
+.example-grid strong svg:last-child {
+  margin-inline-start: auto;
+  transition: transform 140ms;
+}
+.example-grid button:hover svg:last-child {
+  transform: translateX(4px);
+}
+.example-grid span {
+  color: var(--vp-c-text-2);
+}
+@container main (width < 920px) {
   .home-start {
-    padding: 20px 14px;
+    max-inline-size: 650px;
   }
-  .home-prompt {
-    padding-block-end: 7dvh;
+  .home-intro,
+  .example-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .home-prompt h1 {
-    font-size: 25px;
-    margin-block-end: 24px;
-  }
-  .prompt-examples {
-    gap: 8px;
-    max-inline-size: 365px;
-    margin-inline: auto;
-  }
-  .prompt-examples .outline-button {
-    padding-inline: 10px;
-  }
-  .prompt-tools {
+  .example-grid {
     gap: 0;
+  }
+  .example-grid button + button {
+    border-block-start: 1px solid var(--vp-c-divider);
+  }
+}
+@container main (width < 500px) {
+  .home-start {
+    padding-block-start: 32px;
+  }
+  h1,
+  h1:lang(zh) {
+    font-size: 36px;
+  }
+  .home-intro p {
+    font-size: 16px;
+  }
+  .home-actions a {
+    padding-inline: 13px;
+  }
+  .install {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .example-grid strong {
+    font-size: 16px;
+  }
+  .examples-title button {
+    font-size: 13px;
   }
 }
 </style>
