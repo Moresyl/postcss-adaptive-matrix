@@ -390,11 +390,12 @@ body .VPLocalSearchBox .results .result.selected {
   grid-template-columns: minmax(0, 830px) minmax(180px, 226px);
   justify-content: center;
   column-gap: clamp(36px, 5cqi, 80px);
-  padding: 46px var(--gutter) 80px;
+  padding: 46px max(24px, var(--gutter)) 0;
   margin-inline: auto;
 }
 .doc-body {
   min-inline-size: 0;
+  padding-block-end: 80px;
   font-size: 16px;
 }
 .matrix-app .source-locale {
@@ -560,7 +561,10 @@ body .VPLocalSearchBox .results .result.selected {
 }
 @media (max-width: 620px) {
   .reading {
-    padding: 26px 20px 48px;
+    padding: 26px 24px 0;
+  }
+  .doc-body {
+    padding-block-end: 48px;
   }
   body .VPLocalSearchBox .shell {
     border-radius: 0;
@@ -602,6 +606,9 @@ body .VPLocalSearchBox .results .result.selected {
 @media print {
   .matrix-app .app-main {
     container-type: normal;
+  }
+  .doc-body {
+    padding-block-end: 0;
   }
   .matrix-app .app-bar,
   .matrix-app .menu-sheet {

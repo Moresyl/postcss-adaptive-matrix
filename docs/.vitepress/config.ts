@@ -24,6 +24,7 @@ export default defineConfig({
     'Multi-canvas responsive CSS compiler for PostCSS 8 — one design width per design file.',
   lang: 'en-US',
   cleanUrls: true,
+  scrollOffset: { selector: '.app-bar', padding: 16 },
   lastUpdated: true,
   metaChunk: true,
   head: [
@@ -46,6 +47,7 @@ export default defineConfig({
 
   markdown: {
     config: localeLinks,
+    theme: { light: 'github-light-high-contrast', dark: 'github-dark-high-contrast' },
     lineNumbers: false,
     headers: { level: [2, 3] },
   },
