@@ -2,7 +2,7 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Compartment, EditorState, EditorSelection, Transaction } from '@codemirror/state'
 import { EditorView, keymap, lineNumbers, highlightSpecialChars } from '@codemirror/view'
-import { history, defaultKeymap, historyKeymap, indentWithTab } from '@codemirror/commands'
+import { history, defaultKeymap, historyKeymap } from '@codemirror/commands'
 import { bracketMatching, HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { css } from '@codemirror/lang-css'
 import {
@@ -20,9 +20,12 @@ const props = defineProps<{
   label: string
   language?: 'css' | 'javascript'
   readonly?: boolean
-  expanded?: boolean
 }>()
-const emit = defineEmits<{ 'update:modelValue': [value: string]; run: [] }>()
+const emit = defineEmits<{
+  'update:modelValue': [value: string]
+  run: []
+  cursor: [position: [number, number]]
+}>()
 const host = ref<HTMLElement>()
 const { zh } = useNavigation()
 let editor: EditorView | undefined
@@ -74,7 +77,6 @@ const highlight = HighlightStyle.define([
 
 onMounted(() => {
   const editing = [
-    lineNumbers(),
     history(),
     bracketMatching(),
     closeBrackets(),
@@ -91,9 +93,13 @@ onMounted(() => {
       ...closeBracketsKeymap,
       ...defaultKeymap,
       ...historyKeymap,
-      ...(props.expanded ? [indentWithTab] : []),
     ]),
     EditorView.updateListener.of((update) => {
+      if (update.docChanged || update.selectionSet) {
+        const head = update.state.selection.main.head
+        const line = update.state.doc.lineAt(head)
+        emit('cursor', [line.number, head - line.from + 1])
+      }
       if (!update.docChanged) return
       const value = update.state.doc.toString()
       if (value !== props.modelValue) emit('update:modelValue', value)
@@ -108,6 +114,7 @@ onMounted(() => {
         language.of(props.language === 'javascript' ? [] : css()),
         syntaxHighlighting(highlight),
         highlightSpecialChars(),
+        lineNumbers(),
         EditorView.lineWrapping,
         EditorView.contentAttributes.of({
           'aria-label': props.label,
@@ -116,6 +123,7 @@ onMounted(() => {
           role: 'textbox',
           tabindex: '0',
           spellcheck: 'false',
+          translate: 'no',
           autocapitalize: 'off',
           autocorrect: 'off',
         }),
@@ -203,7 +211,8 @@ onBeforeUnmount(() => {
   background: none;
 }
 .matrix-code .cm-editor.cm-focused {
-  outline: 0;
+  outline: 2px solid color-mix(in srgb, var(--focus) 50%, transparent);
+  outline-offset: -2px;
 }
 .matrix-code .cm-editor .cm-scroller {
   font: inherit;
@@ -216,27 +225,30 @@ onBeforeUnmount(() => {
 .matrix-code .cm-content {
   font: inherit;
   caret-color: currentColor;
-  padding-block: 6px 8px;
+  padding-block: 15px;
   padding-inline-end: 16px;
   min-block-size: 100%;
 }
 .matrix-code .cm-content:focus-visible {
   outline: none;
 }
+.matrix-code .cm-gutters .cm-gutter .cm-gutterElement {
+  color: var(--vp-c-text-3);
+}
 .matrix-code .cm-editor .cm-line {
   padding: 0;
 }
 .matrix-code.is-output .cm-content {
-  padding-inline: 20px;
   user-select: text;
   cursor: text;
 }
 .matrix-code .cm-gutters {
   border-inline-end: 0;
-  background: var(--composer-bg);
+  background: var(--vp-c-bg);
   color: var(--vp-c-text-3);
   font-size: 12px;
   line-height: 23.1px;
+  font-variant-numeric: tabular-nums;
 }
 .matrix-code .cm-lineNumbers .cm-gutterElement {
   padding-inline: 14px;
@@ -271,7 +283,7 @@ onBeforeUnmount(() => {
 }
 .matrix-code .cm-search .cm-textfield {
   color: inherit;
-  background: var(--composer-bg);
+  background: var(--vp-c-bg);
   max-inline-size: 100%;
   border-color: var(--vp-c-divider);
   border-radius: 6px;
@@ -298,9 +310,6 @@ onBeforeUnmount(() => {
   .matrix-code .cm-lineNumbers .cm-gutterElement {
     padding-inline: 10px;
     min-inline-size: 32px;
-  }
-  .matrix-code.is-output .cm-content {
-    padding-inline: 14px;
   }
 }
 </style>

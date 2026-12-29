@@ -2,7 +2,7 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vitepress'
 
-defineProps<{ label: string; align?: 'start' | 'end'; above?: boolean }>()
+defineProps<{ label: string; align?: 'start' | 'end' }>()
 const route = useRoute()
 const root = ref<HTMLElement>()
 const button = ref<HTMLButtonElement>()
@@ -50,7 +50,7 @@ onBeforeUnmount(() => close())
     <div
       v-show="opened"
       class="menu-sheet"
-      :class="{ 'menu-start': align === 'start', 'menu-above': above }"
+      :class="{ 'menu-start': align === 'start' }"
       @click="close(true)"
     >
       <slot />
