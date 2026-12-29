@@ -1,4 +1,5 @@
-interface Sample {
+export interface Sample {
+  id: string
   label: string
   labelZh: string
   css: string
@@ -7,12 +8,19 @@ interface Sample {
 
 export const SAMPLES: Sample[] = [
   {
+    id: 'default',
     label: 'Zero configuration',
     labelZh: '零配置',
-    css: `.card { padding: 24px; font-size: 16px; border: 1px solid #ddd; }`,
+    css: `.card {
+  padding: 24px;
+  border-radius: 12px;
+  font-size: 16px;
+  border: 1px solid #ddd;
+}`,
     options: `{}`,
   },
   {
+    id: 'maximum',
     label: 'Only a maximum',
     labelZh: '只设上限',
     css: `.card { padding: 24px; font-size: 16px; }`,
@@ -21,6 +29,7 @@ export const SAMPLES: Sample[] = [
 }`,
   },
   {
+    id: 'fluid',
     label: 'Unbounded fluid',
     labelZh: '无边界流体',
     css: `.card { padding: 24px; font-size: 16px; }`,
@@ -29,6 +38,7 @@ export const SAMPLES: Sample[] = [
 }`,
   },
   {
+    id: 'container',
     label: 'Container sizing',
     labelZh: '容器内缩放',
     css: `.container { container-type: inline-size; }
@@ -38,6 +48,7 @@ export const SAMPLES: Sample[] = [
 }`,
   },
   {
+    id: 'canvas',
     label: 'One canvas',
     labelZh: '单画布',
     css: `.card {
@@ -54,6 +65,7 @@ export const SAMPLES: Sample[] = [
 }`,
   },
   {
+    id: 'app-pc',
     label: 'App + desktop',
     labelZh: '移动端 + 桌面端',
     css: `.hero {
@@ -71,6 +83,7 @@ export const SAMPLES: Sample[] = [
     options: `appPcPreset({ appDesignWidth: 375, pcDesignWidth: 1440, breakpoint: 768 })`,
   },
   {
+    id: 'static-text',
     label: 'Static text',
     labelZh: '文字不流体',
     css: `/* fontFluidity: 0 makes text root-relative; spacing stays fluid. */
@@ -85,6 +98,7 @@ export const SAMPLES: Sample[] = [
 }`,
   },
   {
+    id: 'legacy',
     label: 'Old WebView',
     labelZh: '旧 WebView',
     css: `/* strategy: 'viewport' emits a bare vw instead of clamp(), for engines
@@ -107,6 +121,7 @@ export const SAMPLES: Sample[] = [
 }`,
   },
   {
+    id: 'warning',
     label: 'A warning worth having',
     labelZh: '一条值得看的告警',
     css: `/* This rule is only live from 1024px up, and the canvas stops scaling
@@ -127,6 +142,7 @@ export const SAMPLES: Sample[] = [
 }`,
   },
   {
+    id: 'exclusions',
     label: 'Leave some pixels alone',
     labelZh: '保留部分像素',
     css: `.panel {

@@ -28,7 +28,8 @@ export default defineConfig({
   metaChunk: true,
   head: [
     ['link', { rel: 'icon', href: `${BASE}favicon.svg`, type: 'image/svg+xml' }],
-    ['meta', { name: 'theme-color', content: '#4c6ef5' }],
+    ['meta', { name: 'theme-color', content: '#ffffff', media: '(prefers-color-scheme: light)' }],
+    ['meta', { name: 'theme-color', content: '#212121', media: '(prefers-color-scheme: dark)' }],
   ],
 
   rewrites: rewrite,
@@ -46,6 +47,7 @@ export default defineConfig({
   markdown: {
     config: localeLinks,
     lineNumbers: false,
+    headers: { level: [2, 3] },
   },
 
   locales: {
@@ -205,7 +207,7 @@ export default defineConfig({
   },
 
   themeConfig: {
-    logo: `${BASE}favicon.svg`,
+    logo: '/favicon.svg',
     siteTitle: 'Adaptive Matrix',
     socialLinks: [{ icon: 'github', link: REPO }],
     search: {

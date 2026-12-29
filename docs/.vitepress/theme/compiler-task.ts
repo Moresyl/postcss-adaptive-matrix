@@ -1,18 +1,65 @@
+import type { Report } from './playground-report'
+
 export interface CompilerResponse {
   css?: string
-  warnings?: { text: string }[]
+  warnings?: { text: string; line?: number }[]
   duration?: number
   error?: string
+  errorLine?: number
+  report?: Report
+}
+
+function validLine(line: unknown) {
+  return typeof line === 'number' && Number.isSafeInteger(line) && line > 0
+}
+
+function validReport(value: unknown): value is Report {
+  if (!value || typeof value !== 'object') return false
+  const report = value as Partial<Report>
+  const items = (rows: unknown, check: (row: Record<string, unknown>) => boolean) =>
+    Array.isArray(rows) &&
+    rows.length <= 100 &&
+    Array.from(rows).every(
+      (row: unknown) =>
+        row !== null && typeof row === 'object' && check(row as Record<string, unknown>),
+    )
+  const strings = (row: Record<string, unknown>, keys: string[]) =>
+    keys.every((key) => typeof row[key] === 'string')
+  return (
+    Number.isSafeInteger(report.total) &&
+    report.total! >= 0 &&
+    Number.isSafeInteger(report.seamCount) &&
+    report.seamCount! >= 0 &&
+    typeof report.previewClass === 'string' &&
+    /^[a-z_][\w-]{0,63}$/i.test(report.previewClass) &&
+    items(
+      report.changes,
+      (row) =>
+        strings(row, ['selector', 'prop', 'after']) &&
+        (row.before === null || typeof row.before === 'string') &&
+        (row.line === null || validLine(row.line)),
+    ) &&
+    items(
+      report.seams,
+      (row) =>
+        strings(row, ['selector', 'prop']) &&
+        [row.width, row.below, row.above].every(Number.isFinite),
+    ) &&
+    items(report.features, (row) => strings(row, ['title', 'chrome', 'safari', 'firefox', 'proxy']))
+  )
 }
 
 function validResponse(value: unknown): value is CompilerResponse {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const response = value as Record<string, unknown>
+  if (response.report !== undefined && !validReport(response.report)) return false
   if ('css' in response && response.css !== undefined && typeof response.css !== 'string')
     return false
   if ('error' in response && response.error !== undefined && typeof response.error !== 'string')
     return false
   if (typeof response.error === 'string' && !response.error.trim()) return false
+  if (response.errorLine !== undefined && (!response.error || !validLine(response.errorLine)))
+    return false
   if (
     'duration' in response &&
     response.duration !== undefined &&
@@ -25,10 +72,11 @@ function validResponse(value: unknown): value is CompilerResponse {
     if (!Array.isArray(response.warnings)) return false
     if (
       Array.from(response.warnings).some(
-        (warning) =>
+        (warning: unknown) =>
           warning === null ||
           typeof warning !== 'object' ||
-          typeof (warning as { text?: unknown }).text !== 'string',
+          typeof (warning as { text?: unknown }).text !== 'string' ||
+          ('line' in warning && warning.line !== undefined && !validLine(warning.line)),
       )
     )
       return false
