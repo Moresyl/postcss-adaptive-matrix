@@ -110,11 +110,22 @@
   padding: 16px 20px;
   border-radius: 16px;
 }
+/* The reading view has a 24px minimum gutter and no heading padding. */
+.vp-doc :is(h1, h2, h3, h4, h5, h6) .header-anchor {
+  inset-block-start: 0;
+  margin-inline-start: -24px;
+  inline-size: 24px;
+  text-align: center;
+  outline-offset: -2px;
+}
+.vp-doc .header-anchor::before {
+  font-size: 17px;
+}
 .vp-doc .header-anchor:focus-visible {
   opacity: 1;
 }
-.vp-doc :is(h1, h2, h3, h4)[id] {
-  scroll-margin-block-start: 80px;
+.vp-doc :is(h1, h2, h3, h4, h5, h6)[id] {
+  scroll-margin-block-start: calc(var(--bar) + 17px);
 }
 
 .vp-doc h1,

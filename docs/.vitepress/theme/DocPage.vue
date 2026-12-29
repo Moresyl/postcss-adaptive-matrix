@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch, nextTick } from 'vue'
-import { Content, useData, withBase } from 'vitepress'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Content, getScrollOffset, useData, withBase } from 'vitepress'
 import { ArrowLeft, ArrowRight, Pencil } from '@lucide/vue'
 import { repository, useNavigation } from './navigation'
+import { currentHeading, revealHeading } from './outline'
 
 const { page } = useData()
 const { path, pages, zh } = useNavigation()
 const active = ref('')
+const outline = ref<HTMLElement>()
 const position = computed(() => pages.value.findIndex((item) => item.link === path.value))
 const previous = computed(() => pages.value[position.value - 1])
 const next = computed(() => (position.value >= 0 ? pages.value[position.value + 1] : undefined))
@@ -16,24 +18,40 @@ const modified = computed(() =>
 )
 let elements: HTMLElement[] = []
 function scroll() {
-  let last = elements[0]
-  for (const heading of elements) {
-    if (heading.getBoundingClientRect().top > 108) break
-    last = heading
-  }
-  active.value = last?.id ?? ''
+  if (!outline.value?.clientHeight) return
+  const end = document.documentElement.scrollHeight - window.innerHeight
+  active.value = currentHeading(
+    elements,
+    getScrollOffset(),
+    end > 0 && window.scrollY >= end - 1,
+    location.hash,
+  )
 }
-async function update() {
-  await nextTick()
+function reveal() {
+  if (outline.value) revealHeading(outline.value)
+}
+function resize() {
+  scroll()
+  reveal()
+}
+function update() {
   elements = Array.from(document.querySelectorAll<HTMLElement>('.doc-body :is(h2,h3)[id]'))
+  if (outline.value) outline.value.scrollTop = 0
   scroll()
 }
 onMounted(() => {
-  void update()
+  update()
   window.addEventListener('scroll', scroll, { passive: true })
+  window.addEventListener('hashchange', scroll)
+  window.addEventListener('resize', resize)
 })
-watch(path, update)
-onBeforeUnmount(() => window.removeEventListener('scroll', scroll))
+watch(path, update, { flush: 'post' })
+watch(active, reveal, { flush: 'post' })
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', scroll)
+  window.removeEventListener('hashchange', scroll)
+  window.removeEventListener('resize', resize)
+})
 </script>
 
 <template>
@@ -62,7 +80,7 @@ onBeforeUnmount(() => window.removeEventListener('scroll', scroll))
         </nav>
       </footer>
     </article>
-    <aside v-if="headings.length" class="aside">
+    <aside v-if="headings.length" ref="outline" class="aside">
       <nav :aria-label="zh ? '本页目录' : 'On this page'">
         <div class="outline-title">{{ zh ? '本页目录' : 'On this page' }}</div>
         <a
