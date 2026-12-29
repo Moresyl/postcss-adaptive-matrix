@@ -5,7 +5,10 @@ export function installSearchFocusRestore(doc: Document): () => void {
     clearTimeout(timer)
     timer = setTimeout(() => {
       if (doc.querySelector('.VPLocalSearchBox') || doc.activeElement !== doc.body) return
-      doc.querySelector<HTMLButtonElement>('#local-search button')?.focus({ preventScroll: true })
+      const selector = doc.defaultView?.matchMedia('(max-width: 800px)').matches
+        ? '#mobile-search'
+        : '#matrix-search'
+      doc.querySelector<HTMLButtonElement>(selector)?.focus({ preventScroll: true })
     }, 0)
   }
   const restore = (event: KeyboardEvent) => {

@@ -9,6 +9,7 @@
  * what these three actions hand over — copied to the clipboard, opened raw, or
  * handed to an assistant with the URL and a question already written.
  */
+import { Copy, FileText, MessageCircle } from '@lucide/vue'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useData, withBase } from 'vitepress'
 import { readMarkdown } from './markdown-request.js'
@@ -83,7 +84,13 @@ const ask = computed(() => {
 
 <template>
   <div class="copy-page">
-    <button class="copy-page-action" type="button" :disabled="state === 'copying'" @click="copy">
+    <button
+      class="copy-page-action"
+      type="button"
+      :disabled="state === 'copying'"
+      @click.stop="copy"
+    >
+      <Copy :size="17" />
       <span role="status">{{
         state === 'copying'
           ? text.copying
@@ -94,39 +101,11 @@ const ask = computed(() => {
               : text.copy
       }}</span>
     </button>
-    <a class="copy-page-action" :href="rawPath" target="_blank" rel="noreferrer">{{ text.raw }}</a>
-    <a class="copy-page-action" :href="ask" target="_blank" rel="noreferrer">{{ text.ask }}</a>
+    <a class="copy-page-action" :href="rawPath" target="_blank" rel="noreferrer"
+      ><FileText :size="17" />{{ text.raw }}</a
+    >
+    <a class="copy-page-action" :href="ask" target="_blank" rel="noreferrer"
+      ><MessageCircle :size="17" />{{ text.ask }}</a
+    >
   </div>
 </template>
-
-<style scoped>
-.copy-page {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 20px;
-  padding-bottom: 16px;
-  margin-bottom: 24px;
-  border-bottom: 1px solid var(--vp-c-divider);
-}
-
-.copy-page-action {
-  padding: 6px 0;
-  font-size: 13px;
-  line-height: 22px;
-  font-weight: 500;
-  color: var(--vp-c-text-2);
-  background: none;
-  border: 0;
-  cursor: pointer;
-  transition: color 0.25s;
-}
-
-.copy-page-action:hover {
-  color: var(--vp-c-brand-1);
-}
-
-.copy-page-action:disabled {
-  cursor: progress;
-}
-</style>

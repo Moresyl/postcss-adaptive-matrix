@@ -17,6 +17,14 @@ function fixture() {
 }
 const input = { css: '.a {}', options: '{}' }
 const event = { data: { css: '.a {}' } } as MessageEvent
+const report = {
+  total: 1,
+  seamCount: 0,
+  previewClass: 'a',
+  changes: [{ selector: '.a', prop: 'padding', before: '3px', after: '1vw', line: 1 }],
+  seams: [],
+  features: [],
+}
 
 describe('disposable compiler task', () => {
   it.each(['', '   ', new Error(''), new Error('\n')])(
@@ -39,12 +47,33 @@ describe('disposable compiler task', () => {
     'unexpected',
     {},
     { css: 123 },
+    { css: '', report: [] },
+    { css: '', report: { ...report, changes: new Array(1) } },
+    { css: '', report: { ...report, previewClass: 'a b' } },
+    { css: '', report: { ...report, total: -1 } },
+    { css: '', report: { ...report, seamCount: 0.1 } },
+    { css: '', report: { ...report, changes: [{ ...report.changes[0], line: -1 }] } },
+    {
+      css: '',
+      report: { ...report, changes: Array.from({ length: 101 }, () => report.changes[0]) },
+    },
+    { css: '', report: { ...report, features: [{ title: 'clamp()' }] } },
+    {
+      css: '',
+      report: {
+        ...report,
+        seams: [{ selector: '.x', prop: 'color', width: 500, below: Infinity, above: 3 }],
+      },
+    },
     { css: '', duration: 'fast' },
     { css: '', duration: Number.NaN },
     { css: '', duration: Infinity },
     { css: '', duration: -1 },
     { css: '', warnings: [null] },
     { css: '', warnings: [{ text: 1 }] },
+    { css: '', warnings: [{ text: 'warning', line: 1.2 }] },
+    { css: '', errorLine: 1 },
+    { error: 'bad CSS', errorLine: -1 },
     { css: '', warnings: {} },
     { css: '', warnings: new Array(1) },
     { error: 123 },
@@ -77,8 +106,11 @@ describe('disposable compiler task', () => {
 
   it.each([
     { css: '', warnings: [], duration: 0 },
+    { css: '.a { padding: 1vw }', report },
     { css: '.a {}', warnings: [{ text: 'A warning' }], duration: 1.5 },
     { error: 'Invalid configuration' },
+    { error: 'Unclosed block', errorLine: 2 },
+    { css: 'a{}', warnings: [{ text: 'Warning', line: 1 }] },
   ])('accepts valid success and error responses: %j', (data) => {
     const { task, workers, receive, fail } = fixture()
     task.run(input)

@@ -31,8 +31,19 @@ export function localeLinks(md: MarkdownRenderer): void {
     const source = path.relative(SRC_DIR, file).split(path.sep).join('/')
     if (source.startsWith('..')) return true
 
-    for (const token of state.tokens) {
+    for (const [index, token] of state.tokens.entries()) {
       if (token.type !== 'inline' || !token.children) continue
+      // The repository needs an inline language link. The site has a persistent
+      // language switcher in the app bar, including on pages with a long title.
+      const paragraph = state.tokens[index - 1]
+      if (
+        paragraph?.type === 'paragraph_open' &&
+        /^(?:\*\*English\*\* · \[简体中文\]\([^)]+\)|\[English\]\([^)]+\) · \*\*简体中文\*\*)$/.test(
+          token.content,
+        )
+      ) {
+        paragraph.attrSet('class', 'source-locale')
+      }
       for (const child of token.children) {
         const attribute = HREF[child.type]
         if (!attribute) continue

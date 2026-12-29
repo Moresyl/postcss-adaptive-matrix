@@ -56,15 +56,13 @@ function markdownFiles(directory = SRC_DIR): string[] {
   return found
 }
 
-/**
- * A square of nested canvases: the same drawing at three widths, which is the
- * one idea the whole project is about.
- */
+/** The same stacked canvases as the application sidebar. */
 const FAVICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="7" fill="#4c6ef5"/>
-  <rect x="5" y="8" width="22" height="16" rx="2.5" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.6"/>
-  <rect x="9" y="11" width="14" height="10" rx="2" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/>
-  <rect x="13" y="14" width="6" height="4" rx="1.2" fill="#fff"/>
+  <rect width="32" height="32" rx="8" fill="#171717"/>
+  <g fill="none" stroke="white" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+    <path d="m16 5 11 6-11 6L5 11 16 5Z"/>
+    <path d="m5 16 11 6 11-6M5 21l11 6 11-6"/>
+  </g>
 </svg>
 `
 
@@ -105,6 +103,10 @@ export function generatedAssets(): Plugin {
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         if (request.method !== 'GET' && request.method !== 'HEAD') return next()
+        // The dev router imports .md?import as a Vue module. Only a direct
+        // request for the Markdown should bypass Vite's transformation.
+        const query = new URLSearchParams(request.url?.split('?')[1])
+        if (query.has('import') || query.has('vue')) return next()
         let url: string
         try {
           url = decodeURIComponent((request.url ?? '').split('?')[0] ?? '')

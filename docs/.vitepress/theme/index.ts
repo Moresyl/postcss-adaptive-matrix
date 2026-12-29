@@ -1,40 +1,15 @@
-/**
- * Extend the documented layout slots to retain accessible navigation and
- * search while providing a product-specific homepage and Markdown actions.
- */
 import DefaultTheme from 'vitepress/theme-without-fonts'
 import type { Theme } from 'vitepress'
-import { defineAsyncComponent, h, onMounted, onUnmounted } from 'vue'
-import CopyPage from './CopyPage.vue'
-import CanvasDemo from './CanvasDemo.vue'
-import HomeStart from './HomeStart.vue'
-import { installSearchFocusRestore } from './search-focus'
+import { defineAsyncComponent } from 'vue'
+import Layout from './Layout.vue'
 import './custom.css'
-
-/** VitePress closes local search without restoring focus to its trigger. */
-const SearchFocusRestore = {
-  setup() {
-    let dispose: (() => void) | undefined
-    onMounted(() => {
-      dispose = installSearchFocusRestore(document)
-    })
-    onUnmounted(() => dispose?.())
-    return () => null
-  },
-}
+import './desktop.css'
 
 export default {
   extends: DefaultTheme,
-  Layout: () =>
-    h(DefaultTheme.Layout, null, {
-      'doc-before': () => h(CopyPage),
-      'home-hero-after': () => h(CanvasDemo),
-      'home-features-after': () => h(HomeStart),
-      'layout-top': () => h(SearchFocusRestore),
-    }),
+  Layout,
   enhanceApp({ app }) {
-    // Async so that the compiler and PostCSS are downloaded by the one page
-    // that runs them, rather than by every reader of every page.
+    // Editors and the PostCSS worker stay out of ordinary reading sessions.
     app.component(
       'Playground',
       defineAsyncComponent(() => import('./Playground.vue')),
