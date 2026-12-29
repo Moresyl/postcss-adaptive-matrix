@@ -7,32 +7,37 @@ outline: false
 
 **English** · [简体中文](./playground.zh-CN.md)
 
-The compiler runs locally in a dedicated browser Worker using the same source as the package. The playground does not upload your CSS or configuration. Configuration expressions are executable JavaScript and can make their own network requests: run only code you trust. A Worker keeps compilation away from the document but is not a security sandbox.
-
-Each edit starts a fresh compilation after a short pause. Work that exceeds five seconds is terminated, and leaving the page stops pending work. The displayed duration measures configuration evaluation and compilation, excluding Worker startup; it is not a cross-machine benchmark. Previous output is dimmed while compiling or after an error.
-
-Edit either pane and the output follows. The options pane is a JavaScript expression rather than JSON, so a regular expression in `selectorExclude` or a function `designWidth` works here exactly as it does in a config file — and so does `appPcPreset({ appDesignWidth: 375, pcDesignWidth: 1440 })` on its own.
-
 <ClientOnly>
   <Playground />
 </ClientOnly>
 
+<details class="workspace-guide vp-doc">
+<summary>Compiled locally in your browser · How it works</summary>
+
+## Using the playground
+
+Choose a sample or edit **Input CSS**. Use **+** to import a CSS file up to 512 KB. Each edit starts a new compilation after a short pause. Press Ctrl + Enter (⌘ + Enter on Mac) to run immediately. Use Ctrl + Space for completions and Ctrl + F to search the focused editor. The sample name reflects both the CSS and the options. **Reset** restores the last example you chose.
+
+**Options** accepts a JavaScript expression. Try `appPcPreset({ appDesignWidth: 375, pcDesignWidth: 1440 })`. Return an object or `undefined` synchronously. Regular expressions and callbacks inside the object work. Promises and configuration factories such as `() => appPcPreset()` do not.
+
+**Only run JavaScript you trust.** The compiler runs in a fresh browser Worker using the package source. This page does not upload your work. JavaScript options can make their own network requests. A Worker keeps the interface responsive but does not sandbox your code.
+
+Compilation stops after five seconds. **Compile again** retries a timed-out or failed run. During compilation or after an error, the last successful output appears dimmed and cannot be copied or downloaded with the toolbar. The timer covers options evaluation and compilation, excluding Worker startup and diagnostics.
+
 ## Reading the output
 
-A sample is marked active only when both input panes exactly match it. Editing either pane clears that marker unless the resulting content matches a sample; restoring the original content restores the marker.
+- **Compiled CSS** shows the actual stylesheet. A 24px gap on a 375px canvas scales to `6.4vw` before bounds. Two bounds produce `clamp()`, a single bound produces `min()` or `max()`. A 1px hairline stays sharp.
+- **Preview** applies the output to one sample element. Choose a viewport width and enter a class name without a dot. Expand the preview and increase the root font from 16px to 32px to check how lines wrap. The isolated frame blocks scripts and external assets. Complex selectors and your application's DOM may need a separate test.
+- **Diagnostics** lists changed declarations, warnings, size drops at breakpoints and browser feature requirements. Click a location to return to the source line. Text can mix rem and viewport units. Check resizing with the reader's real font settings as well.
 
-The options expression must synchronously return a configuration object (or `undefined` for defaults). Promises and function values are not invoked or awaited as configuration factories. For example, use `appPcPreset()` directly, not `() => appPcPreset()` or `Promise.resolve(appPcPreset())`. Callbacks inside a configuration object remain supported.
+## Sharing a result
 
-Use **Compile again** to retry after a Worker startup failure or timeout without changing your input. The button is unavailable while a compilation is pending. Before the first successful run, a failed attempt displays “No successful compilation yet” instead of a misleading loading message; later failures retain the dimmed last successful result.
-
-Both `fluid.minWidth` and `fluid.maxWidth` are optional. Two bounds produce `clamp(min, fluid, max)`, one produces `min()` or `max()`, and no bounds leave the fluid expression unbounded. For example, 24px on a 375 canvas is `6.4vw` before bounds are applied. Try the maximum-only and container-unit samples to see these differences.
-
-Text combines rem and viewport units so part of its size follows the reader's root font setting. `fontFluidity` controls that balance; set it to `0` for plain rem. Verify text resizing and reflow in the actual page rather than treating a generated formula as proof of accessibility compliance.
-
-A `1px` border stays `1px`. Hairlines are a rendering decision rather than a measurement, and scaling them produces the blurry half-pixel edges the `hairline` option exists to prevent.
+**Share** puts the CSS, a built-in preset, viewport width, preview class and root font setting in the URL fragment. Anyone who receives the link can read the CSS. Custom JavaScript is omitted and replaced by default options. The page remembers edits during navigation within this tab. Reloading discards unsaved changes.
 
 ## Where to go next
 
-- [Getting started](./getting-started.md) — the same thing in a real project
-- [Configuration reference](./configuration.md) — every option in the pane above
-- [Architecture and formulas](./architecture.md) — where each number comes from
+- [Getting started](./getting-started.md)
+- [Configuration reference](./configuration.md)
+- [Architecture and formulas](./architecture.md)
+
+</details>

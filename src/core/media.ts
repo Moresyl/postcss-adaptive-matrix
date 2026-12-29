@@ -48,7 +48,7 @@ const SCREEN_TYPES = new Set(['screen', 'all'])
  */
 const INITIAL_FONT_SIZE = 16
 
-interface WidthConstraint {
+export interface WidthConstraint {
   side: 'min' | 'max'
   px: number
   strict?: boolean
@@ -153,12 +153,15 @@ function trimCssWhitespace(value: string): string {
  * Splits a media query's params on `and`, returning `null` for anything the
  * rules above exclude.
  */
-function conditionsIn(params: string, projectOrientation: boolean): string[] | null {
+export function widthConstraints(
+  params: string,
+  projectOrientation = false,
+): WidthConstraint[] | null {
   const authored = withoutComments(params)
   const clean = authored === null ? null : canonicalizeCssIdentifierEscapes(authored).text
   if (clean === null || /[,]|\bnot\b|\bonly\b/i.test(clean)) return null
   const parts = clean.split(/[ \t\r\n\f]+and[ \t\r\n\f]+/i).map((part) => trimCssWhitespace(part))
-  const conditions: string[] = []
+  const conditions: WidthConstraint[] = []
   for (const part of parts) {
     if (SCREEN_TYPES.has(part.toLowerCase())) continue
     // Orientation narrows *which devices* match, never the set of viewport
@@ -170,24 +173,29 @@ function conditionsIn(params: string, projectOrientation: boolean): string[] | n
     if (projectOrientation && ORIENTATION_FEATURE.test(part)) continue
     const parsed = parseFeature(part)
     if (!parsed) return null
-    for (const entry of parsed) {
-      conditions.push(
-        entry.strict
-          ? `(width ${entry.side === 'min' ? '>' : '<'} ${entry.px}px)`
-          : `(${entry.side}-width: ${entry.px}px)`,
-      )
-    }
+    conditions.push(...parsed)
   }
   return conditions
 }
 
 export function widthConditions(params: string): string[] | null {
-  return conditionsIn(params, false)
+  const constraints = widthConstraints(params)
+  if (!constraints) return null
+  return constraints.map((entry) =>
+    entry.strict
+      ? `(width ${entry.side === 'min' ? '>' : '<'} ${entry.px}px)`
+      : `(${entry.side}-width: ${entry.px}px)`,
+  )
 }
 
 export function matches(condition: string, width: number): boolean {
   const parsed = parseCondition(condition)
   if (!parsed) return false
+  return matchesConstraint(parsed, width)
+}
+
+/** For callers sampling a parsed condition at many different widths. */
+export function matchesConstraint(parsed: WidthConstraint, width: number): boolean {
   if (parsed.strict) return parsed.side === 'min' ? width > parsed.px : width < parsed.px
   return parsed.side === 'min' ? width >= parsed.px : width <= parsed.px
 }
@@ -225,17 +233,10 @@ export const EVERY_WIDTH: WidthBand = { lo: 0, hi: Infinity }
  * rules on a condition nobody verified.
  */
 export function bandOf(params: string): WidthBand | null {
-  const conditions = conditionsIn(params, true)
+  const conditions = widthConstraints(params, true)
   if (!conditions) return null
   let { lo, hi } = EVERY_WIDTH
-  for (const condition of conditions) {
-    // Unreachable: `widthConditions` returned `null` already if any part
-    // failed this same pattern. Kept so that the two stay independent — if one
-    // is ever loosened, this returns "unknown" rather than a band built from a
-    // condition it could not read.
-    /* v8 ignore next 2 */
-    const parsed = parseCondition(condition)
-    if (!parsed) return null
+  for (const parsed of conditions) {
     if (parsed.side === 'min') lo = Math.max(lo, parsed.px)
     else hi = Math.min(hi, parsed.px)
   }

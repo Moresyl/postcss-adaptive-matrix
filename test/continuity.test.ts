@@ -7,6 +7,63 @@ import { evaluateLength, splitComponents } from '../src/core/evaluate.js'
 const AT = { width: 768, height: 800, rootFontSize: 16 }
 const px = (value: string, width = AT.width) => evaluateLength(value, { ...AT, width })
 
+describe('component-specific width probes', () => {
+  const otherBounds = Array.from(
+    { length: 30 },
+    (_, i) => `@media (width > ${1000 + i}px) { .other-${i} { margin: 2vw } }`,
+  ).join('\n')
+
+  it('retains adjacent probes and the last confirming width for a transition', () => {
+    const issues = findContinuityIssues(
+      postcss.parse(`
+      ${otherBounds}
+      @media (width < 767.98px) { .one { width: 10vw } }
+      @media (768px <= width < 900px) { .one { width: 5vw } }
+      @media (min-width: 767.97px) { .near { display: block } }
+      @media (min-width: 768.02px) { .near { display: flex } }
+      @media (min-width: 768.04px) { .near { display: grid } }
+    `),
+    )
+    expect(issues).toHaveLength(1)
+    expect(issues[0]).toMatchObject({ selector: '.one', breakpoint: 768.02 })
+    expect(issues[0]!.above.px).toBeCloseTo(768.07 * 0.05, 9)
+  })
+
+  it('merges token and declaration changes in order, including escaped var and strict bounds', () => {
+    const root = postcss.parse(`
+      ${otherBounds}
+      :root { --gap: 8vw; --alias: var(--gap) }
+      @media (width > 30rem) { :root { --gap: 4vw } }
+      @media (40rem < width) { :root { --gap: 2vw } }
+      .one { gap: v\\61 r(--alias) }
+      @media (width >= 768px) { .one { gap: 1vw } }
+      .two { gap: var(--alias) }
+      .three { gap: 10vw; gap: 2vw }
+    `)
+    expect(
+      findContinuityIssues(root).map(({ selector, breakpoint }) => [selector, breakpoint]),
+    ).toEqual([
+      ['.one', 480],
+      ['.one', 640],
+      ['.one', 768],
+      ['.two', 480],
+      ['.two', 640],
+    ])
+  })
+
+  it('keeps equal expressions independent across widths and root font sizes', () => {
+    const root = postcss.parse(`
+      ${otherBounds}
+      .a { width: calc(2rem) }
+      .b { width: calc(2rem) }
+      @media (width >= 400px) { .a { width: 5vw } }
+      @media (width >= 800px) { .b { width: 5vw } }
+    `)
+    expect(findContinuityIssues(root, 16).map((issue) => issue.selector)).toEqual(['.a'])
+    expect(findContinuityIssues(root, 24).map((issue) => issue.selector)).toEqual(['.a', '.b'])
+  })
+})
+
 it('isolates exhausted token expansion from other seams in the same stylesheet', async () => {
   const definitions = ['--v0: 10vw']
   for (let index = 1; index <= 20; index++) {

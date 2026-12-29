@@ -110,12 +110,22 @@
     "postcss-value-parser": "^4.2.0"
   },
   "devDependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-css": "^6.3.1",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.5",
     "@eslint/js": "^10.0.1",
+    "@lezer/highlight": "^1.2.5",
+    "@lucide/vue": "^1.96.0",
     "@types/node": "^26.6.5",
     "@vitest/coverage-v8": "^5.0.5",
     "caniuse-lite": "^1.0.30001809",
     "esbuild": "^0.28.2",
-    "eslint": "^10.12.0",
+    "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.1.8",
     "globals": "^17.9.0",
     "postcss": "^8.5.26",
@@ -123,7 +133,7 @@
     "tsup": "^9.0.0",
     "tsx": "^4.23.11",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.67.0",
+    "typescript-eslint": "^8.79.0",
     "vitepress": "^1.6.4",
     "vitest": "^5.0.5",
     "vue-tsc": "^3.3.11"
@@ -133,7 +143,7 @@
       "esbuild": "0.28.2"
     },
     "vitepress": {
-      "vite": "6.4.5"
+      "vite": "6.4.6"
     }
   }
 }

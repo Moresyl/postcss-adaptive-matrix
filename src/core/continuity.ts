@@ -2,7 +2,7 @@ import type { AtRule, Container, Declaration, Document, Root, Rule } from 'postc
 
 import { evaluateLength, splitComponents } from './evaluate.js'
 import { rootGutterReferenceRanges } from './fixed.js'
-import { allMatch, boundaryOf, widthConditions } from './media.js'
+import { matchesConstraint, widthConstraints, type WidthConstraint } from './media.js'
 import { collectTokens } from './tokens.js'
 import {
   canonicalCssIdentifierName,
@@ -35,7 +35,7 @@ interface Entry {
   selector: string
   prop: string
   value: string
-  conditions: string[]
+  conditions: WidthConstraint[]
   layer: string
   important: boolean
   order: number
@@ -102,6 +102,7 @@ function collect(root: Root): { entries: Entry[]; poisoned: Set<string> } {
   const entries: Entry[] = []
   const poisoned = new Set<string>()
   const anonymousLayers = new WeakMap<AtRule, string>()
+  const queries = new Map<string, WidthConstraint[] | null>()
   let nextAnonymousLayer = 0
   let order = 0
 
@@ -121,7 +122,7 @@ function collect(root: Root): { entries: Entry[]; poisoned: Set<string> } {
     // authored spelling would split `FONT-SIZE` and `font-size` into unrelated
     // declarations even though the cascade treats them as the same property.
 
-    const conditions: string[] = []
+    const conditions: WidthConstraint[] = []
     const layers: string[] = []
     let readable = true
     let selector: string | null = null
@@ -137,7 +138,11 @@ function collect(root: Root): { entries: Entry[]; poisoned: Set<string> } {
         const at = node as AtRule
         const name = canonicalCssIdentifierName(at.name)
         if (name === 'media') {
-          const parsed = widthConditions(at.params)
+          let parsed = queries.get(at.params)
+          if (parsed === undefined) {
+            parsed = widthConstraints(at.params)
+            queries.set(at.params, parsed)
+          }
           if (!parsed) readable = false
           else conditions.push(...parsed)
         } else if (name === 'layer') {
@@ -181,10 +186,55 @@ function collect(root: Root): { entries: Entry[]; poisoned: Set<string> } {
 
 /** Groups are ordered by cascade priority; the first matching entry wins. */
 function effective(group: Entry[], width: number): Entry | undefined {
-  for (const entry of group) {
-    if (allMatch(entry.conditions, width)) return entry
+  next: for (const entry of group) {
+    for (const condition of entry.conditions) {
+      if (!matchesConstraint(condition, width)) continue next
+    }
+    return entry
   }
   return undefined
+}
+
+/**
+ * A winner can only change at one of its own bounds or a token definition.
+ * Keep neighbouring probes that straddle the same bound, too. In particular,
+ * the last confirming probe still determines the reported width for a seam.
+ */
+function probesFor(
+  group: Entry[],
+  sorted: number[],
+  positions: Map<number, number>,
+  tokens: readonly number[],
+): number[] {
+  // Avoid building a second index for small or densely shared sets of bounds.
+  if (sorted.length <= 8 || group.length + tokens.length >= sorted.length) return sorted
+  const relevant = new Set(tokens)
+  for (const entry of group) {
+    for (const condition of entry.conditions) relevant.add(condition.px)
+  }
+  const probes: number[] = []
+  let next = 0
+  for (const bound of [...relevant].sort((a, b) => a - b)) {
+    let start = positions.get(bound)!
+    while (start > next && sorted[start - 1]! + PROBE >= bound) start--
+    // Overlapping intervals share probes. Visit each at most once, in order.
+    next = Math.max(next, start)
+    while (next < sorted.length && sorted[next]! - PROBE <= bound) probes.push(sorted[next++]!)
+  }
+  return probes
+}
+
+/** Limit retention when a large number of different token expansions is probed. */
+function lengthEvaluator(rootFontSize: number) {
+  const measured = new Map<string, number | null>()
+  return (value: string, width: number) => {
+    const key = `${width}|${value}`
+    const known = measured.get(key)
+    if (known !== undefined) return known
+    const px = evaluateLength(value, { width, height: NOMINAL_HEIGHT, rootFontSize })
+    if (measured.size < 4096 && value.length <= 256) measured.set(key, px)
+    return px
+  }
 }
 
 /**
@@ -221,10 +271,7 @@ export function findContinuityIssues(
 
   const boundaries = new Set<number>(tokens.boundaries)
   for (const entry of entries) {
-    for (const condition of entry.conditions) {
-      const bound = boundaryOf(condition)
-      if (bound !== null) boundaries.add(bound)
-    }
+    for (const condition of entry.conditions) boundaries.add(condition.px)
   }
   if (!boundaries.size) return []
 
@@ -245,6 +292,7 @@ export function findContinuityIssues(
   }
 
   const issues: ContinuityIssue[] = []
+  const measure = lengthEvaluator(rootFontSize)
   // Keyed by which two declarations swapped places, not by the boundary that
   // revealed it. `(max-width: 767.98px)` and `(min-width: 768px)` are two
   // boundaries describing one transition, and each straddling probe finds the
@@ -254,14 +302,15 @@ export function findContinuityIssues(
   // All groups use the same declaration/token boundaries. Sort once rather
   // than allocating and sorting the same set for every selector/property.
   const sortedBoundaries = [...boundaries].sort((a, b) => a - b)
+  const positions = new Map(sortedBoundaries.map((point, index) => [point, index]))
   // Gutter removal depends only on authored text, not on the probe width.
   // Keep this cache local to one analysis; token substitution remains per probe.
-  const gutterless = new Map<Entry, string>()
+  const gutterless = new Map<string, string>()
   const valueWithoutGutter = (entry: Entry): string => {
-    let value = gutterless.get(entry)
+    let value = gutterless.get(entry.value)
     if (value === undefined) {
       value = withoutGutter(entry.value)
-      gutterless.set(entry, value)
+      gutterless.set(entry.value, value)
     }
     return value
   }
@@ -273,18 +322,20 @@ export function findContinuityIssues(
     // values below.
     // Include escaped function names such as `v\\61 r(...)`, which CSS treats
     // as `var(...)` and the token resolver can therefore evaluate.
-    if (group.length < 2 && !/var\(|\\/i.test(group[0]!.value)) continue
+    const readsTokens = group.some((entry) => /var\(|\\/i.test(entry.value))
+    const tokenBounds = readsTokens ? tokens.boundaries : []
+    if (group.length < 2 && !tokenBounds.length) continue
     // Mixed-layer groups have already been excluded. Within one layer,
     // importance precedes source order, independent of the sampled width.
     group.sort((a, b) => Number(!!b.important) - Number(!!a.important) || b.order - a.order)
-    for (const breakpoint of sortedBoundaries) {
+    for (const breakpoint of probesFor(group, sortedBoundaries, positions, tokenBounds)) {
       // There is no viewport below zero. Probing the synthetic negative side
       // of `(max-width: 0px)` can invent a cascade transition no browser can
       // ever render, so it is not a continuity seam.
       if (breakpoint <= PROBE) continue
       const low = effective(group, breakpoint - PROBE)
       const high = effective(group, breakpoint + PROBE)
-      if (!low || !high) continue
+      if (!low || !high || (low === high && !tokenBounds.length)) continue
 
       // Tokens are substituted at each probe width separately, so a token
       // redefined across the breakpoint is compared at the value that actually
@@ -303,16 +354,8 @@ export function findContinuityIssues(
 
       for (const [index, lowPart] of lowParts.entries()) {
         const highPart = highParts[index]!
-        const lowPx = evaluateLength(lowPart, {
-          width: breakpoint - PROBE,
-          height: NOMINAL_HEIGHT,
-          rootFontSize,
-        })
-        const highPx = evaluateLength(highPart, {
-          width: breakpoint + PROBE,
-          height: NOMINAL_HEIGHT,
-          rootFontSize,
-        })
+        const lowPx = measure(lowPart, breakpoint - PROBE)
+        const highPx = measure(highPart, breakpoint + PROBE)
         if (lowPx === null || highPx === null) continue
         // Compared by magnitude, not by value. A negative length — an overhang,
         // a pulled-in gutter — is drawn *bigger* by moving further from zero,

@@ -4,7 +4,9 @@
 
 ## Unreleased
 
-- The documentation home now ends with a focused, responsive next-step panel that keeps installation and playground entry points visible after the feature overview, with bilingual labels and deployment-base-safe links.
+- Start with CSS or a local file on the home page. Both documentation languages and the playground share a collapsible sidebar, search, light and dark themes, and mobile navigation.
+- The playground adds editor completions, search, an expanded view for code, a resizable preview, diagnostics linked to source lines and CSS downloads. Share links include CSS, a built-in example identifier and preview settings. They exclude custom JavaScript.
+- Continuity analysis reuses parsed media queries and measured lengths and skips unrelated breakpoints. The comparison benchmark checks all findings before timing both shared and component-specific breakpoints.
 - Viewport observers now attempt every cleanup operation even if an injected host rejects one, preserve the original initialization error when rollback fails, and tear down after animation-frame scheduling errors. Source regressions and ESM/CommonJS artifact smoke cover these failure paths.
 - Documentation search restores focus to its trigger after Escape, the mobile back button or backdrop dismissal without stealing focus from a selected result.
 - Real Vite builds now verify omitted, empty and one-sided fluid bounds for positive spacing and negative margins while keeping other profiles and library routing unchanged.
@@ -13,7 +15,7 @@
 
 - Configuration-key validation avoids allocating a temporary Set for each small allowed-key list while retaining unknown-field rejection and spelling suggestions.
 - Configuration guides now separate truly required nested fields from optional settings and show zero-configuration, shorthand-canvas and one-sided-bound examples. Tests compile the examples in both languages and verify second-pass stability.
-- Reference table cells and narrow-screen headings wrap long content. The English component-library shortcut moves into the More menu to prevent tablet-width navigation overflow; sidebar and page links remain available.
+- Reference tables and narrow-screen headings wrap long content. The sidebar and mobile navigation both link to the component library guide.
 - Markdown page copying serializes clipboard writes across navigation, cancels obsolete downloads, and suppresses feedback after disposal. Integration tests cover request timeout recovery, late responses and exact Markdown payloads.
 
 - Node 18 CI now reruns shipped-artifact smoke checks against the declared PostCSS 8.4.0 peer minimum, alongside the locked dependency version. This is compatibility coverage, not a recommendation to install an old PostCSS release.

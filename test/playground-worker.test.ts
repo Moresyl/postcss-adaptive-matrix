@@ -67,6 +67,7 @@ describe('playground compiler worker', () => {
     expect(result.duration).toBeGreaterThanOrEqual(0)
     if (sample.label === 'A warning worth having') {
       expect(result.warnings.length).toBeGreaterThan(0)
+      expect(result.warnings[0].line).toBeGreaterThan(0)
     } else {
       expect(result.warnings).toEqual([])
     }
@@ -85,6 +86,49 @@ describe('playground compiler worker', () => {
       expect(result.css).toContain('margin-bottom: calc(4.26667vw)')
       expect(result.css).not.toContain('clamp(')
     }
+  })
+
+  it('relates the generated declarations to source lines and real feature data', async () => {
+    const result = await compile('.panel {\n  padding: 24px;\n  border: 1px solid;\n}', '{}')
+    expect(result.report).toMatchObject({
+      total: 1,
+      previewClass: 'panel',
+      seams: [],
+      seamCount: 0,
+      changes: [
+        {
+          selector: '.panel',
+          prop: 'padding',
+          line: 2,
+          before: '24px',
+          after: 'clamp(20.48px, 6.4vw, 30.72px)',
+        },
+      ],
+    })
+    expect(result.report.features).toContainEqual(
+      expect.objectContaining({ title: 'vw', chrome: '26' }),
+    )
+  })
+
+  it('includes actual size drops and handles unmodified rules', async () => {
+    const { report } = await compile(
+      '.tile { margin: 30px }\n@media (min-width: 600px) { .tile { margin: 4px } }',
+      '{}',
+    )
+    expect(report.seamCount).toBe(1)
+    expect(report.seams[0]).toMatchObject({ selector: '.tile', prop: 'margin', width: 600 })
+    expect(report.seams[0].above).toBeLessThan(report.seams[0].below)
+    const unchanged = await compile('.chip { display: grid; }', '{}')
+    expect(unchanged.report).toMatchObject({ total: 0, changes: [], previewClass: 'chip' })
+    expect((await compile('body > * { display: none }', '{}')).report.previewClass).toBe('card')
+  })
+
+  it('bounds the declaration list without truncating the stylesheet', async () => {
+    const input = Array.from({ length: 125 }, (_, i) => `.item-${i} { padding: 24px }`).join('\n')
+    const result = await compile(input, '{}')
+    expect(result.report.total).toBe(125)
+    expect(result.report.changes).toHaveLength(100)
+    expect(result.css).toContain('.item-124')
   })
 
   it('compiles optional-bound configuration into serializable results', async () => {
@@ -111,8 +155,9 @@ describe('playground compiler worker', () => {
   )
 
   it('reports CSS syntax failures', async () => {
-    const result = await compile('.card {', '{}')
+    const result = await compile('/* styles */\n.card {', '{}')
     expect(result.error).toContain('Unclosed block')
+    expect(result.errorLine).toBe(2)
   })
 
   it.each([

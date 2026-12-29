@@ -144,6 +144,15 @@ describe('documentation asset delivery', () => {
     expect(next).not.toHaveBeenCalled()
   })
 
+  it.each(['?import&t=123', '?t=123&import', '?vue&type=script'])(
+    'lets Vite transform Markdown modules %s',
+    (query) => {
+      const { response, next } = middleware()('/project/docs/playground.md' + query)
+      expect(next).toHaveBeenCalledOnce()
+      expect(response.end).not.toHaveBeenCalled()
+    },
+  )
+
   it('passes unknown assets through without responding', () => {
     const { response, next } = middleware()('/project/missing.md')
     expect(next).toHaveBeenCalledOnce()
